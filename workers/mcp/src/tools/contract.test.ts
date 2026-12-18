@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildUrl, parseJsonBody } from "../lib/http.ts";
 import { brtNow, emptyDayReason } from "../lib/ptaxDay.ts";
+import { ibgeIndicator, ibgeIpcaBreakdown } from "./ibge.ts";
 import { envelopeBody, filterEntes, fold } from "./tesouro.ts";
 
 // 2026-10-15 is a Thursday; 2026-10-10 is a Saturday.
@@ -155,4 +156,41 @@ test("the pre-13h PTAX note suggests rather than asserts a cause", () => {
   assert.equal(reason, "not_published_yet");
   assert.match(note, /may not be out yet/);
   assert.match(note, /holiday/);
+});
+
+test("IBGE tool results cite the official URL for each exact period and keep filters", async (t) => {
+  const requests: URL[] = [];
+  t.mock.method(globalThis, "fetch", async (url: URL) => {
+    requests.push(url);
+    return Response.json([{
+      variavel: "IPCA - Variação mensal",
+      resultados: [{
+        classificacoes: [{ categoria: { "7169": "Índice geral" } }],
+        series: [{ localidade: { nome: "Brasil" }, serie: { "202611": "0.36" } }],
+      }],
+    }]);
+  });
+
+  const indicator = await ibgeIndicator({ name: "ipca_mensal", periods: 1 });
+  const [point] = JSON.parse(indicator.content[0].text);
+  assert.deepEqual(point, {
+    periodo: "202611",
+    valor: 0.36,
+    localidade: "Brasil",
+    variavel: "IPCA - Variação mensal",
+    classificacao: "Índice geral",
+    source_url: "https://servicodados.ibge.gov.br/api/v3/agregados/7060/periodos/202611/variaveis/63?localidades=N1%5Ball%5D",
+  });
+  assert.match(requests[0].pathname, /periodos\/-1\/variaveis\/63$/);
+
+  const breakdown = await ibgeIpcaBreakdown({ periods: 1 });
+  const [groupPoint] = JSON.parse(breakdown.content[0].text);
+  const groupUrl = new URL(groupPoint.source_url);
+  assert.equal(groupUrl.pathname, new URL(point.source_url).pathname);
+  assert.match(groupUrl.searchParams.get("classificacao") ?? "", /^315\[7169,/);
+  assert.equal(groupUrl.searchParams.get("classificacao"), requests[1].searchParams.get("classificacao"));
+
+  const unsupported = await ibgeIndicator({ name: "ipca" });
+  assert.ok("isError" in unsupported);
+  assert.equal(requests.length, 2);
 });

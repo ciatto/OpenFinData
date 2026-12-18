@@ -1,5 +1,5 @@
-import { errorResult, getJson, jsonResult } from "../lib/http";
-import ibgeCatalog from "../catalog/ibge.json";
+import { buildUrl, errorResult, getJson, jsonResult } from "../lib/http.ts";
+import ibgeCatalog from "../catalog/ibge.json" with { type: "json" };
 
 const BASE = "https://servicodados.ibge.gov.br/api/v3/agregados";
 
@@ -9,9 +9,10 @@ type IbgePoint = {
   localidade: string;
   variavel: string;
   classificacao: string | null;
+  source_url: string;
 };
 
-function parseIbge(raw: unknown): IbgePoint[] {
+function parseIbge(raw: unknown, sourceUrl: (period: string) => string): IbgePoint[] {
   if (!Array.isArray(raw)) {
     return [];
   }
@@ -44,7 +45,7 @@ function parseIbge(raw: unknown): IbgePoint[] {
             const parsed = Number(valorStr);
             valor = Number.isNaN(parsed) ? null : parsed;
           }
-          results.push({ periodo, valor, localidade, variavel, classificacao });
+          results.push({ periodo, valor, localidade, variavel, classificacao, source_url: sourceUrl(periodo) });
         }
       }
     }
@@ -63,19 +64,27 @@ export async function ibgeIndicator(args: { name?: string; periods?: number }) {
     return errorResult(`unknown indicator '${args.name}'`);
   }
   const periods = args.periods ?? 12;
-  const raw = await getJson(
-    `${BASE}/${info.agregado}/periodos/-${periods}/variaveis/${info.variavel}`,
-    { localidades: "N1[all]" },
-  );
-  return jsonResult(parseIbge(raw));
+  return fetchIbgePoints(info.agregado, info.variavel, periods, { localidades: "N1[all]" });
 }
 
 export async function ibgeIpcaBreakdown(args: { periods?: number }) {
   const periods = args.periods ?? 6;
   const groups = Object.keys(ibgeCatalog.ipca_groups).join(",");
-  const raw = await getJson(`${BASE}/7060/periodos/-${periods}/variaveis/63`, {
+  return fetchIbgePoints(7060, 63, periods, {
     localidades: "N1[all]",
     classificacao: `315[${groups}]`,
   });
-  return jsonResult(parseIbge(raw));
+}
+
+async function fetchIbgePoints(
+  aggregate: number,
+  variable: number,
+  periods: number,
+  params: Record<string, string>,
+) {
+  const urlFor = (period: string) =>
+    `${BASE}/${aggregate}/periodos/${encodeURIComponent(period)}/variaveis/${variable}`;
+  const raw = await getJson(urlFor(`-${periods}`), params);
+  // Pin each citation to its observation so "latest" never shifts the linked data.
+  return jsonResult(parseIbge(raw, (period) => buildUrl(urlFor(period), params).toString()));
 }
