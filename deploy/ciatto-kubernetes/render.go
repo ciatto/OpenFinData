@@ -16,6 +16,7 @@ type obj = map[string]any
 
 const project = "ciatto-openfindata"
 const namespace = project + "-production"
+const frontNode = "ciatto-k8s-front-ends-server"
 const registry = "10.78.0.1:15532/ciatto/"
 const publisher = "10.78.0.1:15533/ciatto/"
 
@@ -88,6 +89,7 @@ func render(p proof) (obj, error) {
 		"volumeMounts":    []obj{{"name": "runtime-tmp", "mountPath": "/tmp"}},
 	}
 	pod := obj{"automountServiceAccountToken": false, "containers": []obj{container},
+		"nodeSelector":    obj{"kubernetes.io/hostname": frontNode},
 		"securityContext": obj{"fsGroup": 65534, "seccompProfile": obj{"type": "RuntimeDefault"}},
 		"volumes":         []obj{{"name": "runtime-tmp", "emptyDir": obj{"medium": "Memory", "sizeLimit": "16Mi"}}},
 	}

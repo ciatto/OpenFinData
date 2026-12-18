@@ -27,7 +27,11 @@ sem Coolify, Cloudflare, GitHub Actions ou escrita direta por kubectl.
    exatos de namespace e projeto `ciatto-openfindata` e provider `ciatto_ops`.
    Matricule somente o `stateless_admission_binding` gerado na política do tenant.
    Revise a capacidade de pull já aprovada da plataforma; não acrescente tokens
-   ao manifesto. O pod não recebe token ambiente de ServiceAccount.
+   ao manifesto. O pod não recebe token ambiente de ServiceAccount. O
+   `nodeSelector` fixa o workload no VPS 30 FRONT, hostname Kubernetes
+   `ciatto-k8s-front-ends-server`. Confirme o nó Ready e esse rótulo antes de
+   ativar; não remova o seletor para contornar falha de agendamento. A versão
+   anterior sem seletor não garante execução fora da infraestrutura legada.
 
 ## Operador, separado do acesso público
 

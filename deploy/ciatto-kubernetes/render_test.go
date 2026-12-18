@@ -77,6 +77,11 @@ func TestRenderRequiresPublishedMatchingEvidence(t *testing.T) {
 			if deployment["spec"].(obj)["replicas"] != float64(0) || service["spec"].(obj)["type"] != "ClusterIP" {
 				t.Fatal("non-paused or non-private")
 			}
+			pod := deployment["spec"].(obj)["template"].(obj)["spec"].(obj)
+			selector, ok := pod["nodeSelector"].(obj)
+			if !ok || len(selector) != 1 || selector["kubernetes.io/hostname"] != "ciatto-k8s-front-ends-server" {
+				t.Fatal("production workload must be pinned to VPS 30 FRONT")
+			}
 			if p := bundle["release"].(obj); p["digest"] != manifest || p["commit"] != commit {
 				t.Fatal("unbound release")
 			}
