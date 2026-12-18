@@ -10,6 +10,7 @@ GDP components, employment, and other economic series that BCB doesn't have.
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote, urlencode
 
 from pydantic import BaseModel
 
@@ -77,6 +78,7 @@ class IBGEDataPoint(BaseModel):
     localidade: str
     variavel: str
     classificacao: str | None = None  # Group/category name
+    source_url: str
 
 
 async def get_indicator(
@@ -103,7 +105,7 @@ async def get_indicator(
     params = {"localidades": localidade}
 
     raw = await get_json(url, params, cache_ttl=3600)
-    return _parse_response(raw)
+    return _parse_response(raw, agregado, variavel, params)
 
 
 async def get_ipca_breakdown(
@@ -130,10 +132,12 @@ async def get_ipca_breakdown(
     }
 
     raw = await get_json(url, params, cache_ttl=3600)
-    return _parse_response(raw)
+    return _parse_response(raw, 7060, 63, params)
 
 
-def _parse_response(raw: Any) -> list[IBGEDataPoint]:
+def _parse_response(
+    raw: Any, aggregate: int, variable: int, params: dict[str, str]
+) -> list[IBGEDataPoint]:
     """Parse IBGE Agregados API response.
 
     Response shape:
@@ -155,6 +159,7 @@ def _parse_response(raw: Any) -> list[IBGEDataPoint]:
           }
         ]
     """
+    query = urlencode(params)
     results: list[IBGEDataPoint] = []
     for var_block in raw:
         variavel_name = var_block.get("variavel", "")
@@ -178,6 +183,10 @@ def _parse_response(raw: Any) -> list[IBGEDataPoint]:
                             localidade=loc,
                             variavel=variavel_name,
                             classificacao=classif_name,
+                            source_url=(
+                                f"{BASE_URL}/{aggregate}/periodos/{quote(periodo, safe='')}"
+                                f"/variaveis/{variable}?{query}"
+                            ),
                         )
                     )
     return results

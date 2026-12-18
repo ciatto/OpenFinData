@@ -57,6 +57,7 @@ async def test_get_indicator_parses_series_and_missing_value() -> None:
         "localidade",
         "variavel",
         "classificacao",
+        "source_url",
     }
     assert rows[0].model_dump() == {
         "periodo": "202312",
@@ -64,8 +65,10 @@ async def test_get_indicator_parses_series_and_missing_value() -> None:
         "localidade": "Brasil",
         "variavel": "IPCA - Variação mensal",
         "classificacao": None,
+        "source_url": f"{indicators.BASE_URL}/7060/periodos/202312/variaveis/63?localidades=N1%5Ball%5D",
     }
     assert rows[1].valor is None
+    assert "/periodos/202401/" in rows[1].source_url
 
 
 @respx.mock
@@ -89,5 +92,7 @@ async def test_get_ipca_breakdown_sends_groups_and_parses_classification() -> No
         "localidade",
         "variavel",
         "classificacao",
+        "source_url",
     }
     assert rows[0].classificacao == "1.Alimentação e bebidas"
+    assert httpx.URL(rows[0].source_url).params == params
